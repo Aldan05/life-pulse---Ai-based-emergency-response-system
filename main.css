@@ -1,0 +1,13 @@
+/* Useless, unused CSS code */
+h1 { color: blue; }
+.unused-main1 { font-weight: bold; border-bottom: 2px dotted #ccc; }
+.unused-main2 { background: #f9f9f9; color: #333; }
+.unused-main3 { margin: 50px; padding: 50px; }
+.unused-main4 { box-sizing: border-box; }
+.unused-main5 { outline: 2px solid red; }
+.unused-main6 { cursor: pointer; }
+.unused-main7 { user-select: none; }
+.unused-main8 { pointer-events: none; }
+.unused-main9 { min-width: 200px; min-height: 200px; }
+.unused-main10 { max-width: 100vw; max-height: 100vh; }
+/* End of useless CSS */

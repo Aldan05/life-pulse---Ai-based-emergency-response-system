@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Pulse - AI Emergency Response</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- SweetAlert2 for nice alerts -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Pulse Animation for SOS Button */
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .sos-active {
+            animation: pulse-red 1.5s infinite;
+        }
+
+        /* Long Press Circle Animation */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.1s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        #map, #map-volunteer, #map-hospital {
+            height: 300px;
+            width: 100%;
+            border-radius: 0.75rem;
+            z-index: 0;
+        }
+
+        /* Role Selector Styles */
+        .role-btn.active {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        /* Tab Styles */
+        .auth-tab {
+            border-bottom: 2px solid transparent;
+            color: #9ca3af;
+        }
+        .auth-tab.active {
+            border-bottom-color: #dc2626;
+            color: #dc2626;
+            font-weight: 600;
+        }
+        
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Chat Bubbles */
+        .chat-bubble {
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 8px;
+        }
+        .chat-user {
+            background-color: #ef4444;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+        .chat-ai {
+            background-color: #f3f4f6;
+            color: #1f2937;
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        /* Admin Tabs */
+        .admin-tab-btn.active {
+            background-color: #1f2937;
+            color: white;
+        }
+
+        /* Navigation Instruction Panel */
+        .nav-instruction-panel {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            color: white;
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 1000;
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="h-screen w-full overflow-hidden flex flex-col max-w-md mx-auto bg-white shadow-2xl relative">
+
+    <!-- ================= AUTH SCREEN (LOGIN/REG) ================= -->
+    <section id="auth-screen" class="absolute inset-0 z-50 bg-white flex flex-col p-6 transition-transform duration-500 overflow-y-auto">
+        <div class="flex-1 flex flex-col items-center justify-center space-y-6">
+            <!-- Logo Area -->
+            <div class="flex flex-col items-center gap-3">
+                <div class="bg-red-600 text-white p-4 rounded-2xl shadow-lg shadow-red-200">
+                    <i class="fa-solid fa-heart-pulse text-4xl"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-800 tracking-tight">Life Pulse</h1>
+                <p class="text-gray-400 text-sm">Emergency Response System</p>
+            </div>
+
+            <!-- Role Selection -->
+            <div class="w-full space-y-2">
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider ml-1">Select Role</p>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="selectRole('user')" class="role-btn active border rounded-lg p-2 flex flex-col items-center gap-1 hover:bg-gray-50 transition" id="role-user">
+                        <i class="fa-solid fa-user"></i>
+                        <span class="text-[10px]">User</span>
+                    </button>
+                    <button onclick="selectRole('hospital')" class="role-btn border rounded-lg p-2 flex flex-col items-center gap-1 hover:bg-gray-50 transition" id="role-hospital">
+                        <i class="fa-solid fa-hospital"></i>
+                        <span class="text-[10px]">Hospital</span>
+                    </button>
+                    <button onclick="selectRole('volunteer')" class="role-btn border rounded-lg p-2 flex flex-col items-center gap-1 hover:bg-gray-50 transition" id="role-volunteer">
+                        <i class="fa-solid fa-handshake-angle"></i>
+                        <span class="text-[10px]">Volunteer</span>
+                    </button>
+                    <button onclick="selectRole('admin')" class="role-btn border rounded-lg p-2 flex flex-col items-center gap-1 hover:bg-gray-50 transition" id="role-admin">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span class="text-[10px]">Admin</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Login Method Tabs -->
+            <div class="w-full flex border-b border-gray-100 mb-2">
+                <button onclick="setAuthMethod('password')" id="tab-password" class="auth-tab active flex-1 py-2 text-sm transition-colors">
+                    Password
+                </button>
+                <button onclick="setAuthMethod('otp')" id="tab-otp" class="auth-tab flex-1 py-2 text-sm transition-colors">
+                    Mobile OTP
+                </button>
+            </div>
+
+            <!-- LOGIN FORMS CONTAINER -->
+            <div class="w-full relative min-h-[320px]"> 
+                
+                <!-- Method 1: Email & Password -->
+                <div id="auth-method-password" class="w-full space-y-4 animate-fade-in absolute top-0 left-0">
+                    
+                    <div class="space-y-3">
+                        <!-- NAME FIELD (Only for Registration) -->
+                        <div id="reg-name-field" class="hidden">
+                            <label class="text-xs text-gray-500 font-medium ml-1">Full Name</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-user-pen absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="text" id="auth-name" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="e.g. Kaveesh">
+                            </div>
+                        </div>
+
+                        <!-- EXTRA VOLUNTEER FIELDS (City & Phone) -->
+                        <div id="reg-volunteer-fields" class="hidden space-y-3">
+                            <div>
+                                <label class="text-xs text-gray-500 font-medium ml-1">City / Area</label>
+                                <div class="relative">
+                                    <i class="fa-solid fa-location-dot absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                    <input type="text" id="auth-city" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="e.g. Karur">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs text-gray-500 font-medium ml-1">Phone Number</label>
+                                <div class="relative">
+                                    <i class="fa-solid fa-phone absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                    <input type="tel" id="auth-reg-phone" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="+91">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-xs text-gray-500 font-medium ml-1">ID / Email</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-envelope absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="text" id="auth-email" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="Enter Email">
+                            </div>
+                        </div>
+                        
+                        <!-- PASSWORD FIELD with Toggle -->
+                        <div>
+                            <label class="text-xs text-gray-500 font-medium ml-1">Password</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-lock absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="password" id="auth-pass" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-10 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="Min 8 chars">
+                                <button type="button" onclick="togglePassword('auth-pass', 'icon-pass')" class="absolute right-3 top-3.5 text-gray-400 hover:text-gray-600 focus:outline-none">
+                                    <i id="icon-pass" class="fa-solid fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Confirm Password (Only for Registration) with Toggle -->
+                        <div id="reg-confirm-pass" class="hidden">
+                             <label class="text-xs text-gray-500 font-medium ml-1">Confirm Password</label>
+                             <div class="relative">
+                                <i class="fa-solid fa-lock absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="password" id="auth-pass-confirm" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-10 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="Confirm Password">
+                                <button type="button" onclick="togglePassword('auth-pass-confirm', 'icon-pass-confirm')" class="absolute right-3 top-3.5 text-gray-400 hover:text-gray-600 focus:outline-none">
+                                    <i id="icon-pass-confirm" class="fa-solid fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="handleAuthAction()" class="w-full bg-red-600 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-red-200 active:scale-95 transition-transform flex items-center justify-center gap-2">
+                        <span id="auth-btn-text">Login Securely</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+                <!-- Method 2: Mobile OTP -->
+                <div id="auth-method-otp" class="w-full space-y-4 animate-fade-in absolute top-0 left-0 hidden">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-xs text-gray-500 font-medium ml-1">Mobile Number</label>
+                            <div class="relative">
+                                <i class="fa-solid fa-phone absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="tel" id="auth-phone" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition" placeholder="+91">
+                            </div>
+                        </div>
+                        
+                        <!-- OTP Input Area (Initially Hidden) -->
+                        <div id="otp-input-container" class="hidden">
+                            <label class="text-xs text-gray-500 font-medium ml-1 flex justify-between">
+                                <span>Enter OTP</span>
+                                <span class="text-red-500 cursor-pointer" onclick="alert('OTP Resent!')">Resend?</span>
+                            </label>
+                            <div class="relative">
+                                <i class="fa-solid fa-key absolute left-3 top-3.5 text-gray-400 text-sm"></i>
+                                <input type="text" id="auth-otp" maxlength="4" class="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-10 pr-4 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition tracking-widest font-bold text-gray-700" placeholder="• • • •">
+                            </div>
+                            <p class="text-[10px] text-green-600 mt-1"><i class="fa-solid fa-circle-check"></i> OTP sent to your mobile</p>
+                        </div>
+                    </div>
+
+                    <!-- Button Logic for OTP -->
+                    <button id="btn-get-otp" onclick="sendOTP()" class="w-full bg-gray-800 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-95 transition-transform flex items-center justify-center gap-2">
+                        <span>Get OTP Code</span>
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+
+                    <button id="btn-verify-otp" onclick="handleAuthAction()" class="hidden w-full bg-red-600 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-red-200 active:scale-95 transition-transform flex items-center justify-center gap-2">
+                        <span>Verify & Login</span>
+                        <i class="fa-solid fa-check"></i>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="mt-auto pt-6 text-center" id="auth-switch-container">
+            <p class="text-sm text-gray-500">
+                <span id="auth-switch-text">Don't have an account?</span> 
+                <button onclick="toggleAuthMode()" class="text-red-600 font-bold hover:underline" id="auth-switch-btn">Register</button>
+            </p>
+        </div>
+    </section>
+
+    <!-- ================= APP INTERFACE (HIDDEN INITIALLY) ================= -->
+    <div id="app-interface" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+        
+        <!-- HEADER -->
+        <header class="bg-white p-4 flex justify-between items-center border-b border-gray-100 z-10">
+            <div class="flex items-center gap-2">
+                <div class="bg-red-600 text-white p-1.5 rounded-lg">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-gray-800 leading-tight">Life Pulse</h1>
+                    <p id="header-role-label" class="text-[10px] text-gray-500 uppercase font-semibold">User Mode</p>
+                </div>
+            </div>
+            <div class="flex gap-3 text-gray-500 items-center">
+                <button onclick="logout()" class="text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded hover:bg-red-100">Logout</button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 overflow-y-auto hide-scrollbar relative bg-gray-50" id="main-container">
+            
+            <!-- 1. USER DASHBOARD -->
+            <section id="view-dashboard-user" class="p-6 flex flex-col h-full items-center space-y-6 animate-fade-in hidden">
+                <div class="text-center mt-2">
+                    <h2 class="text-2xl font-semibold text-gray-800">Hello, <span class="user-name-display">User</span></h2>
+                    <p class="text-gray-500 text-sm">Triple-click SOS to activate Safe Word.</p>
+                </div>
+
+                <!-- SOS BUTTON -->
+                <div class="relative w-48 h-48 flex items-center justify-center my-4">
+                    <svg class="absolute w-full h-full" width="200" height="200" viewBox="0 0 120 120">
+                        <circle class="progress-ring__circle" stroke="#fee2e2" stroke-width="4" fill="transparent" r="52" cx="60" cy="60"/>
+                        <circle id="progress-circle" class="progress-ring__circle" stroke="#ef4444" stroke-width="4" fill="transparent" r="52" cx="60" cy="60" stroke-dasharray="326.72" stroke-dashoffset="326.72"/>
+                    </svg>
+                    <button id="sos-btn" onclick="handleSOSTap()"
+                        class="w-36 h-36 rounded-full bg-gradient-to-b from-red-500 to-red-700 text-white text-3xl font-bold shadow-lg shadow-red-300 active:scale-95 transition-transform flex flex-col items-center justify-center z-10 select-none touch-none"
+                        aria-label="Activate SOS">
+                        <span>SOS</span>
+                        <span class="text-xs font-normal opacity-80 mt-1">Hold 3s</span>
+                    </button>
+                </div>
+
+                <!-- 3 MAIN OPTIONS GRID -->
+                <div class="grid grid-cols-1 gap-3 w-full">
+                    <button onclick="switchTab('reminders')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition group">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-blue-100 text-blue-600 w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-blue-200 transition"><i class="fa-solid fa-pills text-lg"></i></div>
+                            <div class="text-left"><h3 class="font-bold text-gray-800 text-sm">Daily Reminders</h3><p class="text-xs text-gray-500">Meds & Appointments</p></div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                    </button>
+                    <button onclick="switchTab('ai-talk')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition group">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-purple-100 text-purple-600 w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-purple-200 transition"><i class="fa-solid fa-robot text-lg"></i></div>
+                            <div class="text-left"><h3 class="font-bold text-gray-800 text-sm">AI Companion</h3><p class="text-xs text-gray-500">Chat & Health Support</p></div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                    </button>
+                    <button onclick="switchTab('safeword-setup')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition group">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-orange-100 text-orange-600 w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-orange-200 transition"><i class="fa-solid fa-user-secret text-lg"></i></div>
+                            <div class="text-left"><h3 class="font-bold text-gray-800 text-sm">Unique Code Word</h3><p class="text-xs text-gray-500">Setup Safe Trigger</p></div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                    </button>
+                    <!-- NEW FEEDBACK BUTTON -->
+                    <button onclick="switchTab('feedback')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition group">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-teal-100 text-teal-600 w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-teal-200 transition"><i class="fa-solid fa-comment-dots text-lg"></i></div>
+                            <div class="text-left"><h3 class="font-bold text-gray-800 text-sm">Send Feedback</h3><p class="text-xs text-gray-500">Report Issues</p></div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 2. AI COMPANION VIEW -->
+            <section id="view-ai-talk" class="hidden h-full flex flex-col bg-gray-50">
+                <div class="p-4 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0">
+                    <div class="flex items-center gap-3">
+                        <button onclick="switchTab('dashboard-user')" class="text-gray-500 hover:text-red-600"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div><h2 class="font-bold text-gray-800">AI Assistant</h2><p class="text-xs text-green-500 flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500"></span> Online</p></div>
+                    </div>
+                </div>
+                <div id="ai-chat-container" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+                    <div class="chat-bubble chat-ai" id="ai-welcome-msg">Hello User! I hope you are feeling well today. Have you taken your blood pressure medication?</div>
+                </div>
+                <div class="p-4 bg-white border-t border-gray-200">
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="ai-user-input" class="flex-1 bg-gray-100 border-none rounded-full px-4 py-3 text-sm focus:ring-2 focus:ring-red-500 outline-none" placeholder="Type or use mic...">
+                        <button onclick="startMicSimulation()" class="w-10 h-10 rounded-full bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" id="ai-mic-btn"><i class="fa-solid fa-microphone"></i></button>
+                        <button onclick="sendAIMessage()" class="w-10 h-10 rounded-full bg-red-600 text-white shadow-lg hover:bg-red-700 transition flex items-center justify-center"><i class="fa-solid fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. SAFE WORD SETUP VIEW -->
+            <section id="view-safeword-setup" class="hidden p-6 space-y-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="switchTab('dashboard-user')" class="text-gray-500 hover:text-red-600"><i class="fa-solid fa-arrow-left"></i></button>
+                    <h2 class="text-xl font-bold text-gray-800">Safe Word Setup</h2>
+                </div>
+                <div class="bg-orange-50 p-4 rounded-xl border border-orange-200">
+                    <h3 class="font-bold text-orange-800 mb-2"><i class="fa-solid fa-circle-info"></i> How it works</h3>
+                    <p class="text-sm text-orange-700 leading-relaxed">1. Tap the SOS button <strong>3 times</strong> quickly.<br>2. The app will listen for your code word.<br>3. Say your unique word to instantly share your location.</p>
+                </div>
+                <div class="space-y-2">
+                    <label class="font-semibold text-gray-700 text-sm">Set Your Unique Code Word</label>
+                    <input type="text" id="safe-word-input" class="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 uppercase tracking-wide" placeholder="e.g. GALAXY">
+                </div>
+                <button onclick="saveSafeWord()" class="w-full bg-red-600 text-white font-bold py-3 rounded-xl shadow-lg shadow-red-200 mt-4">Save Securely</button>
+            </section>
+
+            <!-- 4. FEEDBACK VIEW (NEW) -->
+            <section id="view-feedback" class="hidden p-6 space-y-6">
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="switchTab('dashboard-user')" class="text-gray-500 hover:text-red-600"><i class="fa-solid fa-arrow-left"></i></button>
+                    <h2 class="text-xl font-bold text-gray-800">Send Feedback</h2>
+                </div>
+                <div class="space-y-4">
+                    <p class="text-sm text-gray-500">Let us know about your experience or report any issues.</p>
+                    <textarea id="feedback-text" rows="5" class="w-full border border-gray-200 rounded-xl p-4 text-sm outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500" placeholder="Type your message here..."></textarea>
+                    <button onclick="submitFeedback()" class="w-full bg-teal-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-teal-700 transition">Submit Feedback</button>
+                </div>
+            </section>
+
+            <!-- HOSPITAL DASHBOARD -->
+            <section id="view-dashboard-hospital" class="hidden h-full flex flex-col p-4 space-y-4">
+                
+                <!-- VIEW 1: INCOMING ALERT LIST -->
+                <div id="hospital-alerts-list" class="space-y-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="font-bold text-gray-800">Incoming Alerts</h2>
+                        <span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full animate-pulse">Live</span>
+                    </div>
+                    
+                    <!-- Alert Container -->
+                    <div id="hospital-incoming-alert" class="hidden"> 
+                        <!-- Alert Card -->
+                        <div id="hospital-alert-card" class="bg-white rounded-xl shadow-md border-l-4 border-red-500 overflow-hidden">
+                            <div class="p-4 border-b border-gray-100 flex justify-between items-start">
+                                <div>
+                                    <h3 class="font-bold text-red-600 text-lg flex items-center gap-2">
+                                        <i class="fa-solid fa-circle-exclamation animate-pulse"></i> SOS DETECTED
+                                    </h3>
+                                    <p class="text-sm text-gray-500">Just now • Karur, TN</p>
+                                </div>
+                                <span class="text-xs bg-red-100 text-red-700 font-bold px-2 py-1 rounded">CRITICAL</span>
+                            </div>
+                            <div class="p-4 space-y-3">
+                                <!-- Volunteer Detection Info -->
+                                <div class="bg-blue-50 p-2 rounded-lg border border-blue-100 flex items-center gap-2">
+                                    <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center">
+                                        <i class="fa-solid fa-handshake-angle"></i>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-bold text-blue-800">Volunteer Nearby</p>
+                                        <p class="text-[10px] text-blue-600">John Doe (800m away)</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex gap-3">
+                                    <div class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center"><i class="fa-solid fa-user text-gray-500"></i></div>
+                                    <div>
+                                        <p class="font-bold text-gray-800">Kaveesh (54M)</p>
+                                        <p class="text-xs text-gray-500">Hypertension, Type 2 Diabetes</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2 text-sm text-gray-600 bg-gray-50 p-2 rounded">
+                                    <i class="fa-solid fa-location-dot mt-1 text-red-500"></i>
+                                    <span>Near Bus Stand, Karur (1.2km away)</span>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button id="btn-hospital-accept" onclick="acceptEmergency()" class="flex-1 bg-green-600 text-white py-2 rounded-lg font-medium shadow hover:bg-green-700 transition">Accept & Dispatch</button>
+                                    <button id="btn-hospital-details" onclick="showEmergencyDetails()" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50">Details</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="hospital-no-alerts" class="text-center text-gray-400 text-sm py-4">No other active alerts</div>
+                </div>
+
+                <!-- VIEW 2: ACTIVE MISSION TRACKING (Hidden by default) -->
+                <div id="hospital-active-mission" class="hidden flex flex-col h-full">
+                    <div class="bg-green-600 text-white p-4 rounded-xl shadow-lg mb-4 flex justify-between items-center">
+                        <div>
+                            <h2 class="font-bold text-lg">Mission #9921</h2>
+                            <p class="text-xs text-green-100">Ambulance Dispatched • Tracking Live</p>
+                        </div>
+                        <button onclick="resetHospitalView()" class="bg-white/20 hover:bg-white/30 px-3 py-1 rounded text-xs">Close</button>
+                    </div>
+
+                    <!-- Map Container -->
+                    <div class="flex-1 relative rounded-xl overflow-hidden border border-gray-200 shadow-sm">
+                        <div id="map-hospital" class="h-full w-full"></div>
+                        
+                        <!-- Overlay Status -->
+                        <div class="absolute bottom-4 left-4 right-4 bg-white p-3 rounded-lg shadow-lg border-l-4 border-blue-500 z-[1000]">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 animate-pulse">
+                                    <i class="fa-solid fa-truck-medical"></i>
+                                </div>
+                                <div>
+                                    <p class="font-bold text-gray-800 text-sm">Ambulance En Route</p>
+                                    <p class="text-xs text-gray-500">ETA: 4 mins • Driver: Rajesh</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Volunteer On Scene Card -->
+                    <div class="mt-4 bg-white p-3 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-700">Volunteer Update</p>
+                            <p class="text-[10px] text-gray-500">Volunteer arrived at scene. Providing basic aid.</p>
+                        </div>
+                        <span class="ml-auto text-xs text-green-600 font-bold">On Site</span>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- VOLUNTEER DASHBOARD (UPDATED FOR LIVE NAV) -->
+            <section id="view-dashboard-volunteer" class="hidden p-0 flex flex-col h-full relative">
+                <!-- Navigation Instruction Panel (Initially Hidden) -->
+                <div id="volunteer-nav-panel" class="hidden nav-instruction-panel">
+                    <div class="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-arrow-up text-white text-lg" id="nav-icon"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg" id="nav-distance">200m</h3>
+                        <p class="text-xs text-gray-300" id="nav-instruction">Head North towards Bus Stand</p>
+                    </div>
+                </div>
+
+                <div class="bg-blue-600 text-white p-4 pb-8 rounded-b-3xl shadow-lg z-10">
+                    <div class="flex justify-between items-center">
+                        <h2 class="font-bold text-xl">Community Response</h2>
+                        <div class="bg-white/20 px-3 py-1 rounded-full text-xs backdrop-blur-sm">
+                            Status: <span class="font-bold" id="vol-status-text">Online</span>
+                        </div>
+                    </div>
+                    <p class="text-blue-100 text-sm mt-1" id="vol-subtitle">You are visible to nearby emergencies.</p>
+                </div>
+                
+                <div class="flex-1 relative -mt-4 z-0">
+                    <div id="map-volunteer" class="h-full w-full"></div>
+                    
+                    <!-- Alert Card (Hidden when navigating) -->
+                    <div id="vol-alert-card" class="absolute bottom-4 left-4 right-4 bg-white p-3 rounded-xl shadow-lg border-l-4 border-red-500">
+                        <div class="flex justify-between">
+                            <h4 class="font-bold text-gray-800">Medical Help Needed</h4>
+                            <span class="text-xs text-gray-400">2 mins ago</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-1">Cardiac symptoms reported at Karur.</p>
+                        <button onclick="startVolunteerNavigation()" class="w-full mt-2 bg-blue-600 text-white text-sm py-2 rounded-lg font-bold shadow-md hover:bg-blue-700 active:scale-95 transition">
+                            <i class="fa-solid fa-location-arrow mr-1"></i> Navigate (800m)
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ADMIN DASHBOARD (UPDATED) -->
+            <section id="view-dashboard-admin" class="hidden p-6 h-full flex flex-col space-y-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-bold text-gray-800">Network Overview</h2>
+                    <div class="flex gap-2">
+                        <button onclick="openAddModal('user')" class="bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow hover:bg-red-700 flex items-center gap-1"><i class="fa-solid fa-plus"></i> User</button>
+                        <button onclick="openAddModal('volunteer')" class="bg-blue-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow hover:bg-blue-700 flex items-center gap-1"><i class="fa-solid fa-plus"></i> Vol</button>
+                        <button onclick="openAddModal('hospital')" class="bg-green-600 text-white text-xs font-bold px-3 py-2 rounded-lg shadow hover:bg-green-700 flex items-center gap-1"><i class="fa-solid fa-plus"></i> Hosp</button>
+                    </div>
+                </div>
+                
+                <!-- Live Stats Grid -->
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center">
+                        <span class="text-2xl font-bold text-gray-800" id="stat-total-users">0</span>
+                        <span class="text-[10px] text-gray-500 uppercase font-semibold">Users</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center">
+                        <span class="text-2xl font-bold text-green-600" id="stat-total-hospitals">0</span>
+                        <span class="text-[10px] text-gray-500 uppercase font-semibold">Hospitals</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center">
+                        <span class="text-2xl font-bold text-blue-600" id="stat-total-volunteers">0</span>
+                        <span class="text-[10px] text-gray-500 uppercase font-semibold">Volunteers</span>
+                    </div>
+                </div>
+
+                <!-- Monitor Tabs (UPDATED WITH FEEDBACK) -->
+                <div class="bg-gray-100 p-1 rounded-lg flex text-xs font-medium overflow-x-auto">
+                    <button onclick="showAdminList('users')" id="btn-admin-users" class="admin-tab-btn flex-1 py-2 px-1 rounded text-center transition active min-w-[70px]">Users</button>
+                    <button onclick="showAdminList('hospitals')" id="btn-admin-hospitals" class="admin-tab-btn flex-1 py-2 px-1 rounded text-center transition text-gray-500 min-w-[70px]">Hospitals</button>
+                    <button onclick="showAdminList('volunteers')" id="btn-admin-volunteers" class="admin-tab-btn flex-1 py-2 px-1 rounded text-center transition text-gray-500 min-w-[70px]">Volunteers</button>
+                    <button onclick="showAdminList('feedback')" id="btn-admin-feedback" class="admin-tab-btn flex-1 py-2 px-1 rounded text-center transition text-gray-500 min-w-[70px]">Messages</button>
+                </div>
+
+                <!-- Dynamic List Container -->
+                <div class="flex-1 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-100 text-xs font-semibold text-gray-500 flex justify-between">
+                        <span id="admin-list-title">Registered Users</span>
+                        <span class="text-green-600 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> Live</span>
+                    </div>
+                    <div id="admin-list-content" class="flex-1 overflow-y-auto p-2 space-y-2">
+                        <!-- Content Injected via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- COMMON: EMERGENCY ACTIVE -->
+            <section id="view-emergency" class="hidden h-full flex flex-col bg-white">
+                <div class="bg-red-600 p-4 pb-8 rounded-b-3xl text-white shadow-lg relative z-10">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h2 class="text-2xl font-bold">Emergency Active</h2>
+                            <p class="text-red-100 text-sm opacity-90">Help is on the way.</p>
+                        </div>
+                        <button onclick="requestCancelSOS()" class="bg-white/20 hover:bg-white/30 px-3 py-1 rounded text-sm backdrop-blur-sm">Cancel</button>
+                    </div>
+                    <div class="mt-6 space-y-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-6 h-6 rounded-full bg-white text-red-600 flex items-center justify-center text-xs"><i class="fa-solid fa-check"></i></div>
+                            <span class="text-sm font-medium">Location Shared (Karur, TN)</span>
+                        </div>
+                        <div id="status-contacts" class="flex items-center gap-3 opacity-50 transition-opacity duration-500">
+                            <div class="w-6 h-6 rounded-full bg-red-800 border border-red-400 flex items-center justify-center text-xs text-white loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i></div>
+                            <span class="text-sm">Notifying Contacts...</span>
+                        </div>
+                        <div id="status-hospital" class="flex items-center gap-3 opacity-50 transition-opacity duration-500">
+                            <div class="w-6 h-6 rounded-full bg-red-800 border border-red-400 flex items-center justify-center text-xs text-white"><i class="fa-solid fa-hospital"></i></div>
+                            <span class="text-sm">Waiting for Hospital...</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex-1 relative bg-gray-100 p-4 overflow-hidden flex flex-col gap-4">
+                    <div id="map" class="shadow-md border-2 border-white"></div>
+                    <div id="ai-update-card" class="bg-white p-4 rounded-xl shadow-lg border-l-4 border-yellow-500 transform transition-all duration-500 translate-y-full opacity-0">
+                        <h3 class="font-bold text-gray-800 text-sm flex justify-between"><span>Hospital Coordination</span><span class="text-xs text-gray-400">Now</span></h3>
+                        <p id="ai-msg" class="text-sm text-gray-600 mt-1">Searching for nearest available bed...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COMMON: REMINDERS (UPDATED) -->
+            <section id="view-reminders" class="hidden h-full flex flex-col bg-gray-50">
+                <div class="p-4 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0 z-20">
+                    <div class="flex items-center gap-3">
+                        <button onclick="switchTab('dashboard-user')" class="text-gray-500 hover:text-red-600"><i class="fa-solid fa-arrow-left"></i></button>
+                        <h2 class="font-bold text-gray-800">My Meds</h2>
+                    </div>
+                    <button onclick="toggleReminderForm()" class="bg-blue-600 text-white w-8 h-8 rounded-full flex items-center justify-center shadow-md hover:bg-blue-700 transition">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+
+                <!-- Add Reminder Form (Collapsible) -->
+                <div id="reminder-form" class="hidden bg-white p-4 m-4 rounded-xl shadow-md border border-gray-200 space-y-3 animate-fade-in">
+                    <h3 class="text-sm font-bold text-gray-700">Add New Reminder</h3>
+                    <div class="space-y-2">
+                        <input type="text" id="rem-condition" placeholder="Condition (e.g. Fever)" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 outline-none focus:border-blue-500">
+                        <input type="text" id="rem-med" placeholder="Medicine Name" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 outline-none focus:border-blue-500">
+                        <input type="text" id="rem-dose" placeholder="Dosage (e.g. 1 Tablet)" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 outline-none focus:border-blue-500">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500">Time:</span>
+                            <input type="time" id="rem-time" class="flex-1 text-sm border border-gray-300 rounded-lg px-3 py-2 outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button onclick="toggleReminderForm()" class="flex-1 py-2 text-xs font-medium text-gray-500 bg-gray-100 rounded-lg">Cancel</button>
+                        <button onclick="addReminder()" class="flex-1 py-2 text-xs font-bold text-white bg-blue-600 rounded-lg shadow-sm hover:bg-blue-700">Save</button>
+                    </div>
+                </div>
+
+                <!-- Reminders List -->
+                <div id="reminders-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <!-- Items injected by JS -->
+                </div>
+            </section>
+
+            <!-- COMMON: PROFILE -->
+            <section id="view-profile" class="hidden p-6 space-y-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-2xl"><i class="fa-solid fa-user"></i></div>
+                    <div><h2 class="text-xl font-bold text-gray-800 user-name-display">User</h2><p class="text-gray-500 text-sm">ID: <span id="profile-id">--</span></p></div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-100 font-semibold text-sm text-gray-600">Medical Details</div>
+                    <div class="p-4 space-y-2">
+                        <span class="inline-block bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-medium">Hypertension</span>
+                        <span class="inline-block bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-medium">Type 2 Diabetes</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
+                   <button onclick="logout()" class="w-full text-red-600 font-bold border border-red-200 rounded-lg py-2">Sign Out</button>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- BOTTOM NAVIGATION -->
+        <nav id="app-nav" class="bg-white border-t border-gray-200 flex justify-around items-center p-3 pb-5 z-20"></nav>
+    </div>
+
+    <!-- PIN CODE MODAL -->
+    <div id="pin-modal" class="absolute inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 class="text-center font-bold text-lg mb-4">Enter Safety Code</h3>
+            <p class="text-center text-xs text-gray-500 mb-6">Enter PIN to cancel SOS.</p>
+            <div class="flex justify-center gap-2 mb-6"><input type="password" maxlength="4" class="w-full text-center text-3xl tracking-widest border-b-2 border-gray-300 focus:border-red-500 outline-none py-2" placeholder="••••"></div>
+            <div class="grid grid-cols-2 gap-3"><button onclick="closePinModal()" class="py-2 rounded-lg text-gray-600 font-medium">Back</button><button onclick="confirmCancelSOS()" class="bg-red-600 text-white py-2 rounded-lg font-medium shadow-lg shadow-red-200">Verify</button></div>
+        </div>
+    </div>
+
+    <!-- SAFE WORD LISTENING MODAL -->
+    <div id="voice-listen-modal" class="absolute inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-6 text-center text-white">
+        <div class="w-24 h-24 rounded-full bg-red-600 flex items-center justify-center animate-pulse mb-6">
+            <i class="fa-solid fa-microphone text-4xl"></i>
+        </div>
+        <h3 class="text-2xl font-bold mb-2">Listening...</h3>
+        <p class="text-gray-300 mb-8">Say your code word now</p>
+        <input type="text" id="voice-sim-input" class="bg-transparent border-b border-gray-500 text-center text-xl text-white outline-none mb-6 placeholder-gray-600" placeholder="(Type to simulate speech)">
+        <div class="flex gap-4 w-full max-w-xs">
+            <button onclick="closeVoiceModal()" class="flex-1 py-3 bg-gray-700 rounded-xl font-medium">Cancel</button>
+            <button onclick="verifyVoiceCode()" class="flex-1 py-3 bg-red-600 rounded-xl font-medium">Verify</button>
+        </div>
+    </div>
+
+    <!-- ADMIN ADD ENTITY MODAL (UPDATED) -->
+    <div id="modal-add-entity" class="absolute inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-gray-800" id="admin-modal-title">Register New Account</h3>
+            <div class="space-y-3">
+                <!-- Dynamic Field 1 -->
+                <div>
+                    <label class="text-xs font-semibold text-gray-500" id="label-name">Name</label>
+                    <input type="text" id="admin-input-name" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500">
+                </div>
+                <!-- Dynamic Field 2 (Volunteer Only) -->
+                <div id="admin-field-city" class="hidden">
+                    <label class="text-xs font-semibold text-gray-500">City / Area</label>
+                    <input type="text" id="admin-input-city" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500">
+                </div>
+                <!-- Dynamic Field 3 (Volunteer Only) -->
+                <div id="admin-field-phone" class="hidden">
+                    <label class="text-xs font-semibold text-gray-500">Phone</label>
+                    <input type="tel" id="admin-input-phone" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500">
+                </div>
+                <!-- Email -->
+                <div>
+                    <label class="text-xs font-semibold text-gray-500">Email ID (Login)</label>
+                    <input type="email" id="admin-input-email" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500">
+                </div>
+                <!-- Password -->
+                <div>
+                    <label class="text-xs font-semibold text-gray-500">Password</label>
+                    <input type="text" id="admin-input-pass" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-green-500" value="12345678">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeAddModal()" class="py-2 rounded-lg text-gray-600 font-medium hover:bg-gray-50">Cancel</button>
+                <button onclick="confirmAddEntity()" class="bg-gray-800 text-white py-2 rounded-lg font-medium shadow hover:bg-gray-900" id="admin-btn-save">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // --- LOCAL STORAGE DB ---
+        const DB_KEY = 'life_pulse_users_v2'; 
+        const EMERGENCY_KEY = 'life_pulse_emergency_v1';
+        const SESSION_KEY = 'life_pulse_active_session_v1'; 
+        const FEEDBACK_KEY = 'life_pulse_feedback_v1'; // New key for feedback
+
+        if (!localStorage.getItem(DB_KEY)) {
+            const demoUsers = {
+                'kaveesh@example.com': { pass: '12345678', role: 'user', name: 'Kaveesh', phone: '9876543210', safeword: 'GALAXY' },
+                'volunteer@lifepulse.org': { pass: '12345678', role: 'volunteer', name: 'John Doe', phone: '9876522222', city: 'Karur' },
+                'admin@gmail.com': { pass: '12345678', role: 'admin', name: 'Sys Admin', phone: '333' }
+            };
+            localStorage.setItem(DB_KEY, JSON.stringify(demoUsers));
+        }
+
+        // --- REMINDER STORAGE ---
+        const REMINDER_KEY = 'life_pulse_reminders_v1';
+        if (!localStorage.getItem(REMINDER_KEY)) {
+            const demoReminders = [
+                { id: 1, condition: 'Hypertension', medicine: 'Amlodipine', dosage: '5mg', time: '08:00', active: true }
+            ];
+            localStorage.setItem(REMINDER_KEY, JSON.stringify(demoReminders));
+        }
+
+        function getUsersDB() { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); }
+        function saveUserDB(users) { localStorage.setItem(DB_KEY, JSON.stringify(users)); }
+        
+        function getReminders() { return JSON.parse(localStorage.getItem(REMINDER_KEY) || '[]'); }
+        function saveReminders(rems) { localStorage.setItem(REMINDER_KEY, JSON.stringify(rems)); }
+
+        function getEmergencyState() { return JSON.parse(localStorage.getItem(EMERGENCY_KEY) || '{"status":"inactive"}'); }
+        function saveEmergencyState(state) { localStorage.setItem(EMERGENCY_KEY, JSON.stringify(state)); }
+
+        function getFeedback() { return JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '[]'); }
+        function saveFeedback(fbList) { localStorage.setItem(FEEDBACK_KEY, JSON.stringify(fbList)); }
+
+        // --- AUTH & STATE ---
+        let currentRole = 'user';
+        let isRegistering = false;
+        let currentAuthMethod = 'password';
+        let currentUser = null;
+        let lastClickTime = 0;
+        let clickCount = 0;
+        let hospitalMap = null;
+        let volunteerMap = null; 
+        let reminderInterval = null;
+        let hospitalPollInterval = null; // New polling variable
+        let adminAddRole = ''; // State for modal
+        let navInterval = null; // New nav interval
+
+        // DOM Elements
+        const authName = document.getElementById('auth-name');
+        const authEmail = document.getElementById('auth-email');
+        const authPass = document.getElementById('auth-pass');
+        const authPassConfirm = document.getElementById('auth-pass-confirm');
+        const authCity = document.getElementById('auth-city');
+        const authRegPhone = document.getElementById('auth-reg-phone');
+
+        // Audio Context for Alarm
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Toggle Password
+        function togglePassword(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === "password") { input.type = "text"; icon.classList.remove("fa-eye"); icon.classList.add("fa-eye-slash"); }
+            else { input.type = "password"; icon.classList.remove("fa-eye-slash"); icon.classList.add("fa-eye"); }
+        }
+
+        // Auth Logic
+        function selectRole(role) {
+            currentRole = role;
+            document.querySelectorAll('.role-btn').forEach(btn => btn.classList.remove('active', 'bg-red-50', 'border-red-500', 'text-red-500'));
+            document.getElementById(`role-${role}`).classList.add('active');
+            
+            const authSwitch = document.getElementById('auth-switch-container');
+            
+            // Disable registration for Admin AND Hospital
+            if (role === 'admin' || role === 'hospital') {
+                authSwitch.classList.add('hidden');
+                if (isRegistering) {
+                    toggleAuthMode(); 
+                }
+                
+                if (role === 'admin') {
+                    authEmail.value = 'admin@gmail.com'; 
+                } else {
+                    authEmail.value = ''; 
+                    authPass.value = '';
+                }
+            } else {
+                authSwitch.classList.remove('hidden');
+                if(!isRegistering) { authEmail.value = ''; authPass.value = ''; }
+            }
+            
+            toggleAuthUIElements();
+        }
+
+        function setAuthMethod(method) {
+            currentAuthMethod = method;
+            document.querySelectorAll('.auth-tab').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`tab-${method}`).classList.add('active');
+            document.getElementById('auth-method-password').classList.add('hidden');
+            document.getElementById('auth-method-otp').classList.add('hidden');
+            document.getElementById(`auth-method-${method}`).classList.remove('hidden');
+        }
+
+        function toggleAuthMode() {
+            isRegistering = !isRegistering;
+            const btnText = document.getElementById('auth-btn-text');
+            const switchText = document.getElementById('auth-switch-text');
+            const switchBtn = document.getElementById('auth-switch-btn');
+            
+            authName.value = ''; authEmail.value = ''; authPass.value = ''; authPassConfirm.value = '';
+            authCity.value = ''; authRegPhone.value = '';
+
+            if (isRegistering) {
+                setAuthMethod('password');
+                btnText.innerText = "Create Account"; switchText.innerText = "Already have an account?"; switchBtn.innerText = "Login";
+                document.getElementById('tab-otp').disabled = true; document.getElementById('tab-otp').classList.add('opacity-50');
+            } else {
+                btnText.innerText = "Login Securely"; switchText.innerText = "Don't have an account?"; switchBtn.innerText = "Register";
+                document.getElementById('tab-otp').disabled = false; document.getElementById('tab-otp').classList.remove('opacity-50');
+            }
+            toggleAuthUIElements();
+        }
+
+        function toggleAuthUIElements() {
+            const regName = document.getElementById('reg-name-field');
+            const regPass = document.getElementById('reg-confirm-pass');
+            const regVolFields = document.getElementById('reg-volunteer-fields');
+            if(isRegistering) {
+                regName.classList.remove('hidden'); regPass.classList.remove('hidden');
+                if(currentRole === 'volunteer') regVolFields.classList.remove('hidden'); else regVolFields.classList.add('hidden');
+            } else {
+                regName.classList.add('hidden'); regPass.classList.add('hidden'); regVolFields.classList.add('hidden');
+            }
+        }
+
+        function handleAuthAction() { isRegistering ? registerUser() : loginUser(); }
+
+        function registerUser() {
+            const name = authName.value.trim(); const email = authEmail.value.trim(); const pass = authPass.value.trim(); const confirm = authPassConfirm.value.trim();
+            if (!name || !email || !pass) { Swal.fire({ icon: 'error', title: 'Oops...', text: 'Please fill all fields!' }); return; }
+            if (pass.length < 8) { Swal.fire({ icon: 'warning', title: 'Weak Password', text: 'Min 8 chars required.' }); return; }
+            if (pass !== confirm) { Swal.fire({ icon: 'error', title: 'Error', text: 'Passwords mismatch!' }); return; }
+            
+            let extraData = {};
+            if(currentRole === 'volunteer') {
+                const city = authCity.value.trim(); const phone = authRegPhone.value.trim();
+                if(!city || !phone) { Swal.fire({ icon: 'error', title: 'Missing Info', text: 'City and Phone required.' }); return; }
+                extraData = { city, phone };
+            }
+
+            const users = getUsersDB();
+            if (users[email]) { Swal.fire({ icon: 'warning', title: 'Exists', text: 'Email already registered.' }); return; }
+            
+            users[email] = { name: name, pass: pass, role: currentRole, safeword: '', ...extraData };
+            saveUserDB(users);
+            Swal.fire({ icon: 'success', title: 'Success!', text: 'Account created.' });
+            toggleAuthMode(); authEmail.value = email;
+        }
+
+        function loginUser() {
+            const btn = currentAuthMethod === 'password' ? document.querySelector('#auth-method-password button') : document.getElementById('btn-verify-otp');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Verifying';
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                let userFound = null;
+                if (currentAuthMethod === 'password') {
+                    const email = authEmail.value.trim(); const pass = authPass.value.trim(); const users = getUsersDB();
+                    if (users[email] && users[email].pass === pass) { userFound = users[email]; userFound.email = email; }
+                } else {
+                    if(document.getElementById('auth-otp').value === '5482') userFound = { name: 'Mobile User', role: currentRole, email: 'mobile@user.com' };
+                }
+                if (userFound) {
+                    currentUser = userFound; 
+                    currentRole = userFound.role; 
+                    
+                    // SAVE SESSION TO LOCAL STORAGE
+                    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+
+                    enterApp(currentUser);
+
+                } else { Swal.fire({ icon: 'error', title: 'Failed', text: 'Invalid Credentials.' }); }
+            }, 800);
+        }
+
+        function sendOTP() {
+            const btn = document.getElementById('btn-get-otp'); btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Sending';
+            setTimeout(() => {
+                btn.classList.add('hidden'); document.getElementById('otp-input-container').classList.remove('hidden'); document.getElementById('btn-verify-otp').classList.remove('hidden');
+                setTimeout(() => { document.getElementById('auth-otp').value = "5482"; }, 500);
+            }, 1000);
+        }
+
+        function logout() {
+            currentUser = null; 
+            localStorage.removeItem(SESSION_KEY); // CLEAR SESSION
+            document.getElementById('auth-screen').classList.remove('hidden'); // Ensure visible
+            document.getElementById('auth-screen').classList.remove('-translate-y-full'); // Animate back if needed
+            document.getElementById('app-interface').classList.add('hidden'); 
+            if(reminderInterval) clearInterval(reminderInterval);
+            if(hospitalPollInterval) clearInterval(hospitalPollInterval); // CLEAR HOSPITAL POLLING
+            if(navInterval) clearInterval(navInterval); // CLEAR NAV POLLING
+            authPass.value = ''; authEmail.value = ''; // Clear fields
+        }
+
+        // --- SESSION MANAGEMENT ---
+        function checkActiveSession() {
+            const sessionData = localStorage.getItem(SESSION_KEY);
+            if (sessionData) {
+                const user = JSON.parse(sessionData);
+                // Verify user still exists in DB (optional but safe)
+                const users = getUsersDB();
+                // Special check for mobile OTP user which might not be in DB key
+                if (users[user.email] || user.email === 'mobile@user.com') {
+                    currentUser = user;
+                    currentRole = user.role;
+                    // Directly enter app, skipping auth screen
+                    document.getElementById('auth-screen').classList.add('hidden'); // Hide auth immediately
+                    document.getElementById('app-interface').classList.remove('hidden'); // Show app
+                    enterApp(user, true); // true = isRestore
+                }
+            }
+        }
+
+        function enterApp(user, isRestore = false) {
+            initAppForRole(user);
+            
+            if (!isRestore) {
+                // If this is a fresh login, animate
+                document.getElementById('auth-screen').classList.add('-translate-y-full');
+                document.getElementById('app-interface').classList.remove('hidden');
+            }
+
+            // Start Role Specific Loops
+            if (currentRole === 'user') {
+                startReminderLoop();
+                renderReminders();
+                
+                const state = getEmergencyState();
+                if (state.status === 'accepted') {
+                    switchTab('emergency');
+                    initMap();
+                    updateAICard("Hospital Accepted. Ambulance Dispatched.", "green");
+                    document.getElementById('status-hospital').innerHTML = '<div class="w-6 h-6 rounded-full bg-white text-red-600 flex items-center justify-center text-xs"><i class="fa-solid fa-check"></i></div><span class="text-sm font-medium">Ambulance Dispatched</span>';
+                    document.getElementById('status-hospital').classList.remove('opacity-50');
+                    document.getElementById('status-contacts').classList.remove('opacity-50');
+                    setTimeout(startAmbulanceAnimation, 500);
+                } else if (state.status === 'pending') {
+                    activateSOS(); 
+                }
+            }
+            
+            if (currentRole === 'hospital') {
+                // Initial check
+                renderHospitalState();
+                // START POLLING
+                if (hospitalPollInterval) clearInterval(hospitalPollInterval);
+                hospitalPollInterval = setInterval(renderHospitalState, 2000);
+            }
+        }
+
+        // --- REMINDER LOGIC ---
+        function toggleReminderForm() {
+            document.getElementById('reminder-form').classList.toggle('hidden');
+        }
+
+        function addReminder() {
+            const condition = document.getElementById('rem-condition').value;
+            const medicine = document.getElementById('rem-med').value;
+            const dosage = document.getElementById('rem-dose').value;
+            const time = document.getElementById('rem-time').value;
+
+            if(!medicine || !time) { Swal.fire('Error', 'Medicine name and time are required', 'error'); return; }
+
+            const newRem = {
+                id: Date.now(),
+                condition: condition || 'General',
+                medicine,
+                dosage: dosage || 'As prescribed',
+                time,
+                active: true,
+                lastAlerted: '' 
+            };
+
+            const list = getReminders();
+            list.push(newRem);
+            saveReminders(list);
+            
+            renderReminders();
+            toggleReminderForm();
+            
+            document.getElementById('rem-condition').value = '';
+            document.getElementById('rem-med').value = '';
+            document.getElementById('rem-dose').value = '';
+            document.getElementById('rem-time').value = '';
+        }
+
+        function deleteReminder(id) {
+            const list = getReminders().filter(r => r.id !== id);
+            saveReminders(list);
+            renderReminders();
+        }
+
+        function renderReminders() {
+            const list = getReminders();
+            const container = document.getElementById('reminders-list');
+            container.innerHTML = '';
+
+            if(list.length === 0) {
+                container.innerHTML = `<div class="text-center text-gray-400 text-sm mt-10">No reminders set. Tap + to add.</div>`;
+                return;
+            }
+
+            list.forEach(r => {
+                const item = document.createElement('div');
+                item.className = 'bg-white p-3 rounded-lg border border-gray-100 shadow-sm flex justify-between items-center';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-50 text-blue-600 w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0">
+                            ${r.time}
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 text-sm">${r.medicine}</h4>
+                            <p class="text-xs text-gray-500">${r.dosage} • ${r.condition}</p>
+                        </div>
+                    </div>
+                    <button onclick="deleteReminder(${r.id})" class="text-gray-400 hover:text-red-500 px-2">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function startReminderLoop() {
+            if(reminderInterval) clearInterval(reminderInterval);
+            
+            reminderInterval = setInterval(() => {
+                const now = new Date();
+                const currentTime = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+                const today = now.toDateString(); 
+
+                const list = getReminders();
+                let updated = false;
+
+                list.forEach(r => {
+                    if(r.active && r.time === currentTime && r.lastAlerted !== today) {
+                        triggerAlarm(r);
+                        r.lastAlerted = today;
+                        updated = true;
+                    }
+                });
+
+                if(updated) saveReminders(list);
+
+            }, 2000); 
+        }
+
+        function triggerAlarm(reminder) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 1);
+                osc.stop(audioCtx.currentTime + 1);
+            } catch(e) { console.log('Audio blocked'); }
+
+            Swal.fire({
+                title: '⏰ Medicine Time!',
+                html: `
+                    <div class="text-center">
+                        <div class="text-4xl mb-2">💊</div>
+                        <h3 class="font-bold text-xl text-blue-600">${reminder.medicine}</h3>
+                        <p class="text-gray-600 mt-1">Take <b>${reminder.dosage}</b> for ${reminder.condition}</p>
+                    </div>
+                `,
+                confirmButtonText: 'I Took It',
+                confirmButtonColor: '#2563eb',
+                allowOutsideClick: false
+            });
+        }
+
+        // --- APP NAVIGATION ---
+        const navConfigs = {
+            'user': [ { id: 'dashboard-user', icon: 'fa-house', label: 'Home' }, { id: 'reminders', icon: 'fa-clock', label: 'Reminders' }, { id: 'profile', icon: 'fa-user-doctor', label: 'Profile' } ],
+            'hospital': [ { id: 'dashboard-hospital', icon: 'fa-truck-medical', label: 'Dispatch' }, { id: 'history', icon: 'fa-list-check', label: 'History' }, { id: 'settings', icon: 'fa-gear', label: 'Settings' } ],
+            'volunteer': [ { id: 'dashboard-volunteer', icon: 'fa-map-location-dot', label: 'Alerts' }, { id: 'community', icon: 'fa-users', label: 'Team' }, { id: 'profile', icon: 'fa-user', label: 'Profile' } ],
+            'admin': [ { id: 'dashboard-admin', icon: 'fa-chart-pie', label: 'Stats' }, { id: 'users', icon: 'fa-users-gear', label: 'Users' }, { id: 'logs', icon: 'fa-file-shield', label: 'Logs' } ]
+        };
+
+        function initAppForRole(user) {
+            document.querySelectorAll('.user-name-display').forEach(el => el.innerText = user.name);
+            document.getElementById('profile-id').innerText = user.email || user.phone;
+            
+            if(user.role === 'volunteer') {
+                if(user.city) document.getElementById('vol-status-text').innerText = `Online • ${user.city}`;
+                // Set Earnings REMOVED
+            }
+
+            const labels = { 'user': 'User Mode', 'hospital': 'Hospital Dispatch', 'volunteer': 'Volunteer Network', 'admin': 'Admin Console' };
+            document.getElementById('header-role-label').innerText = labels[user.role];
+            const nav = document.getElementById('app-nav'); nav.innerHTML = '';
+            const config = navConfigs[user.role];
+            config.forEach((item, index) => {
+                const isActive = index === 0 ? 'text-red-600 active' : 'text-gray-400';
+                const btn = document.createElement('button');
+                btn.className = `nav-btn ${isActive} flex flex-col items-center gap-1 hover:text-red-500`;
+                btn.onclick = () => switchTab(item.id.replace('view-', ''));
+                btn.innerHTML = `<i class="fa-solid ${item.icon} text-lg"></i><span class="text-[10px] font-medium">${item.label}</span>`;
+                nav.appendChild(btn);
+            });
+            
+            if(user.role === 'admin') {
+                updateAdminStats();
+                showAdminList('users'); 
+            }
+
+            switchTab(config[0].id);
+            if(user.role === 'volunteer') setTimeout(initVolunteerMap, 500);
+
+            // Update AI Greeting
+            if(document.getElementById('ai-welcome-msg')) {
+                document.getElementById('ai-welcome-msg').innerHTML = `Hello ${user.name}! I hope you are feeling well today. Have you taken your blood pressure medication?`;
+            }
+        }
+
+        function switchTab(tabId) {
+            if(tabId.includes('view-')) tabId = tabId.replace('view-', '');
+            document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+            
+            let target = document.getElementById(`view-${tabId}`);
+            if(!target) target = document.getElementById(tabId);
+            if(!target && tabId.includes('dashboard')) target = document.getElementById(`view-dashboard-${currentRole}`);
+            
+            if(target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-red-600'); btn.classList.add('text-gray-400');
+                if(btn.innerText.toLowerCase().includes(tabId.replace('dashboard-','').replace('user','home'))) {
+                    btn.classList.add('text-red-600'); btn.classList.remove('text-gray-400');
+                }
+            });
+            
+            // Fix map rendering on tab switch
+            setTimeout(() => {
+                if(map) map.invalidateSize();
+                if(hospitalMap) hospitalMap.invalidateSize();
+                if(volunteerMap) volunteerMap.invalidateSize();
+            }, 200);
+        }
+
+        // --- FEEDBACK LOGIC ---
+        function submitFeedback() {
+            const msg = document.getElementById('feedback-text').value.trim();
+            if(!msg) { Swal.fire('Error', 'Please enter a message', 'error'); return; }
+
+            const newFb = {
+                id: Date.now(),
+                user: currentUser.name,
+                role: currentUser.role,
+                message: msg,
+                date: new Date().toLocaleTimeString()
+            };
+
+            const fbList = getFeedback();
+            fbList.push(newFb);
+            saveFeedback(fbList);
+
+            Swal.fire('Sent', 'Thank you for your feedback!', 'success');
+            document.getElementById('feedback-text').value = '';
+            switchTab('dashboard-user'); // Return to home
+        }
+
+        // --- ADMIN LIVE MONITORING & ACTIONS ---
+        function updateAdminStats() {
+            const users = getUsersDB();
+            let counts = { user: 0, hospital: 0, volunteer: 0 };
+            
+            Object.values(users).forEach(u => {
+                if(counts[u.role] !== undefined) counts[u.role]++;
+            });
+
+            document.getElementById('stat-total-users').innerText = counts.user;
+            document.getElementById('stat-total-hospitals').innerText = counts.hospital;
+            document.getElementById('stat-total-volunteers').innerText = counts.volunteer;
+        }
+
+        function showAdminList(type) {
+            const listContainer = document.getElementById('admin-list-content');
+            listContainer.innerHTML = '';
+            
+            // Update Tab UI
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => { btn.classList.remove('active', 'bg-gray-800', 'text-white'); btn.classList.add('text-gray-500'); });
+            const activeBtn = document.getElementById(`btn-admin-${type}`); 
+            if(activeBtn) {
+                activeBtn.classList.add('active', 'bg-gray-800', 'text-white'); activeBtn.classList.remove('text-gray-500');
+            }
+
+            // HANDLE FEEDBACK VIEW SPECIALLY
+            if(type === 'feedback') {
+                document.getElementById('admin-list-title').innerText = "User Feedback & Messages";
+                const fbList = getFeedback();
+                
+                if(fbList.length === 0) { listContainer.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">No messages received.</div>`; return; }
+
+                fbList.reverse().forEach(fb => {
+                    const item = document.createElement('div');
+                    item.className = "flex flex-col gap-1 p-3 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition";
+                    item.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-teal-600">${fb.user} <span class="text-[10px] text-gray-400 font-normal">(${fb.role})</span></span>
+                            <span class="text-[10px] text-gray-400">${fb.date}</span>
+                        </div>
+                        <p class="text-xs text-gray-700 bg-gray-100 p-2 rounded-lg mt-1">${fb.message}</p>
+                    `;
+                    listContainer.appendChild(item);
+                });
+                return;
+            }
+
+            // NORMAL USER LIST LOGIC
+            const users = getUsersDB();
+            document.getElementById('admin-list-title').innerText = `Registered ${type.charAt(0).toUpperCase() + type.slice(1)}`;
+            const filteredUsers = Object.entries(users).filter(([email, u]) => { return u.role === type.slice(0, -1); });
+
+            if(filteredUsers.length === 0) { listContainer.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">No ${type} found.</div>`; return; }
+
+            filteredUsers.forEach(([email, u]) => {
+                let extraInfo = ''; let iconClass = 'fa-user'; let iconColor = 'bg-gray-100 text-gray-500';
+                
+                const passDisplay = `
+                    <div class="mt-1 flex flex-col gap-1 bg-gray-50 p-1.5 rounded border border-gray-100">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase w-8">ID:</span>
+                            <span class="text-[10px] text-gray-700 font-mono select-all">${email}</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase w-8">Pass:</span>
+                            <span class="text-[10px] text-blue-600 font-mono font-bold select-all">${u.pass}</span>
+                        </div>
+                    </div>`;
+                
+                if(type === 'users') { 
+                    extraInfo = `<span class="text-[10px] text-green-600 bg-green-50 px-2 py-0.5 rounded">Active</span>`; 
+                    iconColor = 'bg-red-100 text-red-500'; 
+                } else if (type === 'hospitals') { 
+                    iconClass = 'fa-hospital'; iconColor = 'bg-green-100 text-green-600'; 
+                    extraInfo = `<span class="text-[10px] text-gray-400">Hospital</span>`; 
+                } else if (type === 'volunteers') { 
+                    iconClass = 'fa-handshake-angle'; iconColor = 'bg-blue-100 text-blue-600'; 
+                    extraInfo = `<div class="flex flex-col text-[10px] text-gray-500 text-right"><span>${u.city || 'Unknown City'}</span><span>${u.phone || ''}</span></div>`; 
+                }
+
+                const item = document.createElement('div');
+                item.className = "flex items-start gap-3 p-3 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition";
+                item.innerHTML = `
+                    <div class="w-8 h-8 rounded-full ${iconColor} flex items-center justify-center shrink-0 mt-1">
+                        <i class="fa-solid ${iconClass}"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-gray-800 truncate mb-1">${u.name}</p>
+                        ${passDisplay}
+                    </div>
+                    <div class="text-right shrink-0 pt-1">
+                        ${extraInfo}
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        // --- ADMIN ADD ENTITY LOGIC (GENERIC) ---
+        function openAddModal(role) {
+            adminAddRole = role;
+            document.getElementById('modal-add-entity').classList.remove('hidden');
+            
+            // Customize Title & Fields based on role
+            const title = document.getElementById('admin-modal-title');
+            const nameLabel = document.getElementById('label-name');
+            const cityField = document.getElementById('admin-field-city');
+            const phoneField = document.getElementById('admin-field-phone');
+            const saveBtn = document.getElementById('admin-btn-save');
+
+            // Reset Fields
+            document.getElementById('admin-input-name').value = '';
+            document.getElementById('admin-input-city').value = '';
+            document.getElementById('admin-input-phone').value = '';
+            document.getElementById('admin-input-email').value = '';
+            document.getElementById('admin-input-pass').value = '12345678'; // Default
+
+            if (role === 'hospital') {
+                title.innerText = "Register Hospital";
+                nameLabel.innerText = "Hospital Name";
+                cityField.classList.add('hidden');
+                phoneField.classList.add('hidden');
+                saveBtn.className = "bg-green-600 text-white py-2 rounded-lg font-medium shadow hover:bg-green-700";
+            } else if (role === 'volunteer') {
+                title.innerText = "Register Volunteer";
+                nameLabel.innerText = "Full Name";
+                cityField.classList.remove('hidden');
+                phoneField.classList.remove('hidden');
+                saveBtn.className = "bg-blue-600 text-white py-2 rounded-lg font-medium shadow hover:bg-blue-700";
+            } else if (role === 'user') {
+                title.innerText = "Register User";
+                nameLabel.innerText = "Full Name";
+                cityField.classList.add('hidden');
+                phoneField.classList.add('hidden');
+                saveBtn.className = "bg-red-600 text-white py-2 rounded-lg font-medium shadow hover:bg-red-700";
+            }
+        }
+        
+        function closeAddModal() {
+            document.getElementById('modal-add-entity').classList.add('hidden');
+        }
+
+        function confirmAddEntity() {
+            const name = document.getElementById('admin-input-name').value.trim();
+            const email = document.getElementById('admin-input-email').value.trim();
+            const pass = document.getElementById('admin-input-pass').value.trim();
+            
+            let extraData = {};
+            if (adminAddRole === 'volunteer') {
+                const city = document.getElementById('admin-input-city').value.trim();
+                const phone = document.getElementById('admin-input-phone').value.trim();
+                if(!city || !phone) { Swal.fire('Error', 'City and Phone required for volunteers', 'error'); return; }
+                extraData = { city, phone };
+            }
+
+            if (!name || !email || !pass) { Swal.fire('Error', 'All fields are required', 'error'); return; }
+            if (pass.length < 8) { Swal.fire('Weak Password', 'Minimum 8 characters required', 'warning'); return; }
+
+            const users = getUsersDB();
+            if (users[email]) { Swal.fire('Error', 'Email already registered', 'error'); return; }
+
+            // Add to DB
+            users[email] = { name: name, pass: pass, role: adminAddRole, safeword: '', ...extraData };
+            saveUserDB(users);
+
+            Swal.fire({ icon: 'success', title: 'Account Added', text: `Created ${adminAddRole}: ${name}`, timer: 1500 });
+            closeAddModal();
+            updateAdminStats();
+            // Refresh list if viewing that tab
+            if(document.getElementById(`btn-admin-${adminAddRole}s`)?.classList.contains('active')) {
+                showAdminList(`${adminAddRole}s`);
+            }
+        }
+
+        // --- SAFE WORD LOGIC ---
+        function saveSafeWord() {
+            const word = document.getElementById('safe-word-input').value.trim().toUpperCase();
+            if(!word) { Swal.fire('Error', 'Please enter a word', 'error'); return; }
+            const users = getUsersDB();
+            if(currentUser && currentUser.email) {
+                users[currentUser.email].safeword = word; currentUser.safeword = word;
+                saveUserDB(users);
+                Swal.fire('Saved', `Your safe word is <b>${word}</b>`, 'success');
+                switchTab('dashboard-user');
+            }
+        }
+
+        // --- TRIPLE CLICK DETECTION ---
+        function handleSOSTap() {
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastClickTime;
+            if (tapLength < 500 && tapLength > 0) {
+                clickCount++;
+                if (clickCount >= 3) { clickCount = 0; document.getElementById('voice-listen-modal').classList.remove('hidden'); document.getElementById('voice-sim-input').value = ""; document.getElementById('voice-sim-input').focus(); }
+            } else { clickCount = 1; }
+            lastClickTime = currentTime;
+        }
+
+        function closeVoiceModal() { document.getElementById('voice-listen-modal').classList.add('hidden'); }
+        function verifyVoiceCode() {
+            const input = document.getElementById('voice-sim-input').value.trim().toUpperCase();
+            const actualSafeWord = currentUser.safeword || "GALAXY";
+            if (input === actualSafeWord) {
+                closeVoiceModal();
+                Swal.fire({ icon: 'success', title: 'Verified', text: 'Safe word confirmed. Activating SOS...', timer: 1500, showConfirmButton: false }).then(() => { activateSOS(); });
+            } else { Swal.fire('Incorrect', 'Voice mismatch detected', 'error'); }
+        }
+
+        // --- AI COMPANION LOGIC ---
+        function sendAIMessage() {
+            const input = document.getElementById('ai-user-input');
+            const msg = input.value.trim();
+            if(!msg) return;
+
+            const chatBox = document.getElementById('ai-chat-container');
+            const userBubble = document.createElement('div'); 
+            userBubble.className = "chat-bubble chat-user"; 
+            userBubble.innerText = msg; 
+            chatBox.appendChild(userBubble);
+            input.value = ""; 
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            let aiResponse = "I understand. I am logging this in your health journal. <br><b>Reminder:</b> Drink water.";
+            const lowerMsg = msg.toLowerCase();
+
+            if (lowerMsg.includes('fever') || lowerMsg.includes('temperature')) {
+                aiResponse = "If you get a fever, take rest, drink plenty of water, and monitor your temperature.<br>Use paracetamol for relief and visit a doctor if fever stays more than 2 days or becomes high.";
+            } else if (lowerMsg.includes('headache') || lowerMsg.includes('head ache')) {
+                 aiResponse = "Rest in a quiet, dark place and drink enough water to stay hydrated.<br>Take a paracetamol if needed, and seek medical help if the headache is severe or keeps returning.";
+            } else if (lowerMsg.includes('eye pain') || lowerMsg.includes('eyes hurting')) {
+                 aiResponse = "Rest your eyes by avoiding screens and washing them gently with clean water.<br>Use lubricating eye drops if needed, and see a doctor if the pain is severe or vision becomes blurry.";
+            } else if (lowerMsg.includes('stomach pain') || lowerMsg.includes('stomach ache')) {
+                 aiResponse = "Rest, drink warm water, and avoid heavy or oily foods.<br>If the pain is severe, lasts long, or comes with vomiting/fever, consult a doctor immediately.";
+            } else if (lowerMsg.includes('pain')) {
+                 aiResponse = "Please find a quiet place to rest. If the pain is severe, consider your prescribed medication or consult a doctor.";
+            } else if (lowerMsg.includes('hello') || lowerMsg.includes('hi')) {
+                aiResponse = `Hello ${currentUser.name}! How can I assist with your health today?`;
+            }
+
+            setTimeout(() => {
+                const aiBubble = document.createElement('div'); 
+                aiBubble.className = "chat-bubble chat-ai"; 
+                aiBubble.innerHTML = aiResponse;
+                chatBox.appendChild(aiBubble); 
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 1000);
+        }
+        
+        function startMicSimulation() {
+            const btn = document.getElementById('ai-mic-btn'); 
+            btn.classList.add('text-red-600', 'animate-pulse');
+            setTimeout(() => { 
+                btn.classList.remove('text-red-600', 'animate-pulse'); 
+                document.getElementById('ai-user-input').value = "I have eye pain"; 
+            }, 1500);
+        }
+
+        // --- CORE SOS LOGIC ---
+        const userLocation = { lat: 10.9601, lng: 78.0766 }; 
+        // Variable declarations removed from here
+
+        // Long Press Logic
+        const sosBtn = document.getElementById('sos-btn');
+        const progressCircle = document.getElementById('progress-circle');
+        const circumference = progressCircle ? progressCircle.r.baseVal.value * 2 * Math.PI : 0;
+        if (progressCircle) { progressCircle.style.strokeDasharray = `${circumference} ${circumference}`; progressCircle.style.strokeDashoffset = circumference; }
+
+        function setProgress(percent) { if(!progressCircle) return; const offset = circumference - percent / 100 * circumference; progressCircle.style.strokeDashoffset = offset; }
+        const startPress = (e) => { e.preventDefault(); if(sosActive) return; sosBtn.classList.add('scale-95'); let startTime = Date.now(); pressTimer = setInterval(() => { let elapsed = Date.now() - startTime; let percent = (elapsed / 3000) * 100; if (percent >= 100) { clearInterval(pressTimer); setProgress(100); activateSOS(); } else { setProgress(percent); } }, 10); };
+        const endPress = (e) => { if(sosActive) return; clearInterval(pressTimer); setProgress(0); sosBtn.classList.remove('scale-95'); };
+        if(sosBtn) { sosBtn.addEventListener('mousedown', startPress); sosBtn.addEventListener('touchstart', startPress); sosBtn.addEventListener('mouseup', endPress); sosBtn.addEventListener('mouseleave', endPress); sosBtn.addEventListener('touchend', endPress); }
+
+        function activateSOS() {
+            sosActive = true; 
+            switchTab('emergency'); 
+            initMap();
+            
+            // Set State to PENDING
+            saveEmergencyState({ status: 'pending', startTime: Date.now() });
+
+            // Show Waiting UI
+            document.getElementById('status-contacts').classList.remove('opacity-50');
+            
+            // Explicitly ensure Ambulance animation is OFF
+            if(ambulanceMarker) {
+                map.removeLayer(ambulanceMarker);
+                ambulanceMarker = null;
+            }
+            
+            updateAICard("Connecting to Emergency Grid...", "yellow");
+        }
+        
+        function requestCancelSOS() { document.getElementById('pin-modal').classList.remove('hidden'); }
+        function closePinModal() { document.getElementById('pin-modal').classList.add('hidden'); }
+        function confirmCancelSOS() { 
+            closePinModal(); 
+            sosActive = false; 
+            saveEmergencyState({ status: 'inactive' });
+            switchTab(`dashboard-${currentRole}`); 
+        }
+        function activateOfflineMode() { window.open(`sms:108?&body=SOS! Help needed at 10.96,78.07`, '_blank'); }
+        function updateAICard(msg, color) {
+            const card = document.getElementById('ai-update-card'); card.classList.remove('translate-y-full', 'opacity-0', 'border-yellow-500', 'border-green-500');
+            card.classList.add(`border-${color}-500`); document.getElementById('ai-msg').innerText = msg;
+        }
+
+        // --- MAP FUNCTIONS ---
+        function initMap() { if (map) return; map = L.map('map').setView([userLocation.lat, userLocation.lng], 14); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map); L.marker([userLocation.lat, userLocation.lng], {icon: L.divIcon({ className: 'custom-div-icon', html: "<div style='background-color:#ef4444; width: 15px; height: 15px; border-radius: 50%; border: 2px solid white;'></div>" })}).addTo(map); }
+        function initVolunteerMap() { 
+            if (volunteerMap) return; 
+            volunteerMap = L.map('map-volunteer').setView([userLocation.lat, userLocation.lng], 13); 
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(volunteerMap); 
+            
+            // Volunteer Marker (Simulated Start)
+            L.marker([userLocation.lat + 0.002, userLocation.lng + 0.002], { 
+                icon: L.divIcon({ className: 'custom-div-icon', html: "<div style='background-color:#2563eb; width: 15px; height: 15px; border-radius: 50%; border: 2px solid white;'></div>" }) 
+            }).addTo(volunteerMap).bindPopup("You are here");
+            
+            // Emergency Marker (Simulated)
+            L.marker([userLocation.lat, userLocation.lng], { 
+                icon: L.divIcon({ className: 'custom-div-icon', html: "<div style='background-color:#ef4444; width: 15px; height: 15px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 10px rgba(239,68,68,0.5);'></div>" }) 
+            }).addTo(volunteerMap).bindPopup("Emergency Location");
+        }
+        
+        function startAmbulanceAnimation() { 
+            // Only start if not already running
+            if(ambulanceMarker) return;
+
+            const ambIcon = L.divIcon({ className: 'custom-div-icon', html: "<div style='font-size: 24px;'><i class='fa-solid fa-truck-medical text-blue-600'></i></div>" }); 
+            let ambLat = userLocation.lat + 0.01, ambLng = userLocation.lng + 0.01; 
+            ambulanceMarker = L.marker([ambLat, ambLng], {icon: ambIcon}).addTo(map); 
+            
+            const interval = setInterval(() => { 
+                if(!sosActive) { clearInterval(interval); return; } 
+                ambLat -= 0.0001; ambLng -= 0.0001; 
+                ambulanceMarker.setLatLng([ambLat, ambLng]); 
+                if (Math.abs(ambLat - userLocation.lat) < 0.0005) { clearInterval(interval); updateAICard("Ambulance Arrived.", "blue"); } 
+            }, 100); 
+        }
+
+        // --- VOLUNTEER NAVIGATION SIMULATION ---
+        function startVolunteerNavigation() {
+            // 1. Draw Route
+            const volStart = [userLocation.lat + 0.005, userLocation.lng + 0.005]; // Slightly offset start
+            const volEnd = [userLocation.lat, userLocation.lng]; // Emergency spot
+            
+            if (!volunteerMap) initVolunteerMap();
+            
+            // Remove old layers if any (simplified)
+            
+            // Draw line
+            L.polyline([volStart, volEnd], {color: 'blue', weight: 4, opacity: 0.7, dashArray: '10, 10'}).addTo(volunteerMap);
+            
+            // 2. Show Panel
+            document.getElementById('volunteer-nav-panel').classList.remove('hidden');
+            document.getElementById('volunteer-nav-panel').classList.add('flex'); // Ensure flex layout
+            
+            // 3. Start Instruction Loop
+            const instructions = [
+                { dist: "800m", text: "Head North towards Bus Stand", icon: "fa-arrow-up" },
+                { dist: "500m", text: "Turn Left at Kovai Road", icon: "fa-arrow-left" },
+                { dist: "200m", text: "Go Straight past the temple", icon: "fa-arrow-up" },
+                { dist: "50m", text: "Destination is on your right", icon: "fa-location-dot" },
+                { dist: "0m", text: "You have arrived", icon: "fa-check" }
+            ];
+            
+            let step = 0;
+            
+            // Simulate updates every 3 seconds
+            if (navInterval) clearInterval(navInterval);
+            navInterval = setInterval(() => {
+                if (step >= instructions.length) {
+                    clearInterval(navInterval);
+                    return;
+                }
+                
+                const instr = instructions[step];
+                document.getElementById('nav-distance').innerText = instr.dist;
+                document.getElementById('nav-instruction').innerText = instr.text;
+                document.getElementById('nav-icon').className = `fa-solid ${instr.icon} text-white text-lg`;
+                
+                step++;
+            }, 3000);
+            
+            // Hide alert card
+            document.getElementById('vol-alert-card').classList.add('hidden');
+        }
+
+        // --- HOSPITAL WORKFLOW LOGIC ---
+        // NEW FUNCTION: Updates Hospital UI dynamically based on polling state
+        function renderHospitalState() {
+            const state = getEmergencyState();
+            const alertContainer = document.getElementById('hospital-incoming-alert'); // The Container
+            const noAlertsMsg = document.getElementById('hospital-no-alerts'); // No alerts text
+            const activeMission = document.getElementById('hospital-active-mission'); // Map View
+            const acceptBtn = document.getElementById('btn-hospital-accept'); // The Button
+            const card = document.getElementById('hospital-alert-card'); // The Card itself
+
+            // 1. Hide everything initially to reset state logic
+            // We control visibility explicitly below
+
+            if (state.status === 'pending') {
+                // CASE 1: Pending Emergency
+                document.getElementById('hospital-alerts-list').classList.remove('hidden');
+                activeMission.classList.add('hidden');
+                
+                alertContainer.classList.remove('hidden');
+                noAlertsMsg.classList.add('hidden');
+
+                // Reset Button to "Accept" state
+                if(acceptBtn) {
+                    acceptBtn.disabled = false;
+                    acceptBtn.innerText = "Accept & Dispatch";
+                    acceptBtn.className = "flex-1 bg-green-600 text-white py-2 rounded-lg font-medium shadow hover:bg-green-700 transition";
+                }
+                // Reset Card Border
+                if(card) {
+                    card.classList.remove('border-gray-400');
+                    card.classList.add('border-red-500');
+                }
+
+            } else if (state.status === 'accepted') {
+                // CASE 2: Accepted Emergency
+                
+                if (state.acceptedBy === currentUser.name) {
+                    // SUB-CASE 2A: I accepted it -> Show Map
+                    document.getElementById('hospital-alerts-list').classList.add('hidden');
+                    activeMission.classList.remove('hidden');
+                    // Ensure map initializes if not already
+                    setTimeout(initHospitalMap, 300);
+                } else {
+                    // SUB-CASE 2B: Someone else accepted it -> Show List but Gray Button
+                    document.getElementById('hospital-alerts-list').classList.remove('hidden');
+                    activeMission.classList.add('hidden');
+                    
+                    alertContainer.classList.remove('hidden');
+                    noAlertsMsg.classList.add('hidden');
+
+                    if(acceptBtn) {
+                        acceptBtn.disabled = true;
+                        acceptBtn.innerText = `Accepted by ${state.acceptedBy}`;
+                        acceptBtn.className = "flex-1 bg-gray-400 text-white py-2 rounded-lg font-medium cursor-not-allowed shadow-none";
+                    }
+                    if(card) {
+                        card.classList.remove('border-red-500');
+                        card.classList.add('border-gray-400');
+                    }
+                }
+
+            } else {
+                // CASE 3: Inactive (No Emergency)
+                document.getElementById('hospital-alerts-list').classList.remove('hidden');
+                activeMission.classList.add('hidden');
+                
+                alertContainer.classList.add('hidden');
+                noAlertsMsg.classList.remove('hidden');
+            }
+        }
+
+        function acceptEmergency() { 
+            // Update Shared State to ACCEPTED with ID
+            saveEmergencyState({ 
+                status: 'accepted', 
+                startTime: Date.now(),
+                acceptedBy: currentUser.name // CRITICAL: Save who accepted it
+            });
+
+            // Trigger immediate render
+            renderHospitalState();
+        }
+
+        function showEmergencyDetails() {
+            const state = getEmergencyState();
+            if (state.status === 'accepted') {
+                Swal.fire({
+                    title: 'Case Status',
+                    text: `Accepted by: ${state.acceptedBy}`,
+                    icon: 'info',
+                    confirmButtonText: 'OK'
+                });
+            } else {
+                // Default Kaveesh info if pending
+                Swal.fire({
+                    title: 'Patient Details',
+                    html: `
+                        <div class="text-left">
+                            <p><strong>Name:</strong> Kaveesh</p>
+                            <p><strong>Age:</strong> 54 (Born 1971)</p>
+                            <p><strong>Condition:</strong> Hypertension, Type 2 Diabetes</p>
+                            <p><strong>Blood Group:</strong> O+</p>
+                        </div>
+                    `,
+                    icon: 'info',
+                    confirmButtonText: 'Close'
+                });
+            }
+        }
+
+        function resetHospitalView() { 
+            // This is for the "Close" button on map view
+            // It just hides map and shows list (which will poll correctly)
+            document.getElementById('hospital-active-mission').classList.add('hidden'); 
+            document.getElementById('hospital-alerts-list').classList.remove('hidden'); 
+        }
+
+        function initHospitalMap() {
+            if(hospitalMap) return;
+            hospitalMap = L.map('map-hospital').setView([userLocation.lat, userLocation.lng], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(hospitalMap);
+            L.marker([userLocation.lat, userLocation.lng], { icon: L.divIcon({ className: 'custom-div-icon', html: "<div style='background-color:#ef4444; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(239,68,68,0.5);'></div>" }) }).addTo(hospitalMap).bindPopup("Patient: Kaveesh").openPopup();
+            L.marker([userLocation.lat + 0.002, userLocation.lng + 0.002], { icon: L.divIcon({ className: 'custom-div-icon', html: "<div style='background-color:#f97316; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white;'></div>" }) }).addTo(hospitalMap).bindPopup("Volunteer: John Doe");
+            const ambIcon = L.divIcon({ className: 'custom-div-icon', html: "<div style='font-size: 28px;'><i class='fa-solid fa-truck-medical text-blue-600'></i></div>" }); 
+            let ambLat = userLocation.lat + 0.015, ambLng = userLocation.lng + 0.015; const hAmbMarker = L.marker([ambLat, ambLng], {icon: ambIcon}).addTo(hospitalMap);
+            const routeLine = L.polyline([[ambLat, ambLng], [userLocation.lat, userLocation.lng]], {color: 'blue', dashArray: '5, 10'}).addTo(hospitalMap);
+            setInterval(() => { if(Math.abs(ambLat - userLocation.lat) > 0.0005) { ambLat -= 0.0001; ambLng -= 0.0001; hAmbMarker.setLatLng([ambLat, ambLng]); routeLine.setLatLngs([[ambLat, ambLng], [userLocation.lat, userLocation.lng]]); } }, 100);
+        }
+        
+        // --- SESSION CHECK ON LOAD ---
+        checkActiveSession();
+    </script>
+</body>
+</html>

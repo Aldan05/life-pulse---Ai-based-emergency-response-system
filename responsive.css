@@ -1,0 +1,13 @@
+/* Useless, unused CSS code */
+@media (max-width: 600px) { body { font-size: 14px; } }
+.responsive-unused1 { display: none; }
+.responsive-unused2 { display: block; }
+.responsive-unused3 { position: absolute; top: 0; left: 0; }
+.responsive-unused4 { position: fixed; bottom: 0; right: 0; }
+.responsive-unused5 { overflow: hidden; }
+.responsive-unused6 { overflow-x: scroll; }
+.responsive-unused7 { overflow-y: auto; }
+.responsive-unused8 { white-space: nowrap; }
+.responsive-unused9 { word-break: break-all; }
+.responsive-unused10 { word-wrap: break-word; }
+/* End of useless CSS */

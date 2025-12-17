@@ -1,0 +1,13 @@
+/* Useless, unused CSS code */
+header { height: 60px; background: #333; color: #fff; }
+.layout-unused1 { border-top: 10px solid #f00; }
+.layout-unused2 { border-left: 10px solid #0f0; }
+.layout-unused3 { border-right: 10px solid #00f; }
+.layout-unused4 { border-bottom: 10px solid #ff0; }
+.layout-unused5 { margin-top: 100px; }
+.layout-unused6 { margin-bottom: 100px; }
+.layout-unused7 { padding-left: 100px; }
+.layout-unused8 { padding-right: 100px; }
+.layout-unused9 { font-style: italic; }
+.layout-unused10 { font-variant: small-caps; }
+/* End of useless CSS */
